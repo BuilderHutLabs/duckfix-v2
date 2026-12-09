@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Ticker } from './Ticker';
 import { IdCopySheet } from './IdCopySheet';
 import { NewDocSheet } from './NewDocSheet';
 import { DuckLogo } from './DuckLogo';
-import { SPLASH_TOTAL_MS, isStandaloneLaunch } from './Splash';
 import { useAppStore } from './store';
 import { strings } from './strings';
 import { noteTap } from './motion';
@@ -42,13 +41,6 @@ export const HOME_TOOLS: readonly Tool[] = [
   'convert',
   'unlock',
 ];
-
-let introPlayed = false;
-/** The tool tiles start coming in this long after the panel starts sliding up (ms). */
-const TILES_AFTER_PANEL_MS = 220;
-
-/** The panel comes up when the "Kwa kwa!" bubble is out (the quack starts the bubble at ~0.4 s). */
-const PANEL_AFTER_QUACK_MS = 1300;
 
 const IconFolder = () => (
   <svg
@@ -238,13 +230,6 @@ export function Home() {
   const onTitleTap = useSecretTaps(openDiagnostics);
   // the duck quacks once per app start, not every time the user comes back to the home screen
   // (marked after mount, so a double render in development does not use it up)
-  const [intro] = useState(() => !introPlayed);
-  useEffect(() => {
-    introPlayed = true;
-  }, []);
-
-  // the panel slides up from the bottom once the duck has said "Kwa kwa!" (first start), else at once
-  const panelDelay = intro ? (isStandaloneLaunch() ? SPLASH_TOTAL_MS : 0) + PANEL_AFTER_QUACK_MS : 80;
   const pickFiles = () => {
     pendingTool.current = null;
     input.current?.click();
@@ -292,57 +277,54 @@ export function Home() {
   return (
     <main className="home">
       {busy === 'opening' && !passwordAsk && <OpeningSkeleton />}
-      {/* slowly drifting colour blobs (the chosen colour set) behind the content */}
-      <div className="home-glow" aria-hidden="true">
-        <span className="glow glow-1" />
-        <span className="glow glow-2" />
-        <span className="glow glow-3" />
-        <span className="glow glow-4" />
-      </div>
-      <div className="home-top">
-        {library.length > 0 && (
-          <button type="button" className="home-docs" aria-label={strings.docsShort(library.length)} onClick={openDocs}>
-            <IconDocs />
-            {strings.docsButton}
+      <header className="home-hero">
+        <DuckLogo autoplay={false} />
+        <div className="home-brand">
+          {/* 5 taps on the title open the diagnostics screen */}
+          <h1 className="home-title" onClick={onTitleTap}>
+            {strings.appName}
+          </h1>
+          <p className="home-subtitle">{strings.homeTagline}</p>
+        </div>
+        <Settings />
+      </header>
+      <section ref={panel} className="home-panel">
+        <div className="home-actions">
+          <HomeAction
+            id="scan"
+            primary
+            icon={<IconCamera size={22} />}
+            label={strings.homeScan}
+            hint={strings.homeScanHint}
+            disabled={busy === 'opening'}
+            onClick={() => openCamera()}
+          />
+          <HomeAction
+            id="open"
+            icon={<IconFolder />}
+            label={busy === 'opening' ? strings.opening : strings.homeOpen}
+            hint={strings.mergeHint}
+            disabled={busy === 'opening'}
+            onClick={pickFiles}
+          />
+        </div>
+        <button
+          type="button"
+          className="home-docs"
+          aria-label={library.length ? strings.docsShort(library.length) : strings.docsButton}
+          onClick={openDocs}
+        >
+          <IconDocs />
+          <span>{strings.docsButton}</span>
+          {library.length > 0 && (
             <span className={docsBump ? 'home-docs-count bump' : 'home-docs-count'} aria-hidden="true">
               <Ticker text={String(library.length)} />
             </span>
-          </button>
-        )}
-        <Settings />
-      </div>
-      <div className="home-hero">
-        {/* 5 taps on the title open the diagnostics screen */}
-        <DuckLogo autoplay={intro} delayMs={isStandaloneLaunch() ? SPLASH_TOTAL_MS : 0} />
-        <h1 className="home-title" onClick={onTitleTap}>
-          {strings.appName}
-        </h1>
-        <p className="home-subtitle">{strings.homeTagline}</p>
-      </div>
-      <section
-        ref={panel}
-        className="home-panel"
-        // the tool tiles come in one by one once the panel is up
-        style={{ animationDelay: `${panelDelay}ms`, '--start': `${panelDelay + TILES_AFTER_PANEL_MS}ms` } as CSSProperties}
-      >
-        <span className="home-panel-grip" aria-hidden="true" />
-        <HomeAction
-          id="scan"
-          primary
-          icon={<IconCamera size={22} />}
-          label={strings.homeScan}
-          hint={strings.homeScanHint}
-          disabled={busy === 'opening'}
-          onClick={() => openCamera()}
-        />
-        <HomeAction
-          id="open"
-          icon={<IconFolder />}
-          label={busy === 'opening' ? strings.opening : strings.homeOpen}
-          hint={strings.mergeHint}
-          disabled={busy === 'opening'}
-          onClick={pickFiles}
-        />
+          )}
+          <span className="home-action-arrow" aria-hidden="true">
+            ›
+          </span>
+        </button>
         <div className="home-tools-head">
           <h2 className="home-tools-title">{strings.toolsTitle}</h2>
           <button type="button" className="home-tools-all" onClick={() => setAllTools(true)}>

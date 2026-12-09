@@ -64,12 +64,10 @@ describe('privacy note', () => {
   });
 });
 
-describe('panel slides in after the quack', () => {
-  it('on the first start the panel waits for the duck; later it comes at once', () => {
-    render(<App store={createAppStore(fakeDeps())} />);
-    const first = document.querySelector('.home-panel') as HTMLElement;
-    expect(parseInt(first.style.animationDelay)).toBeGreaterThan(0);
-  });
+it('can open the document library before any documents have been added', () => {
+  render(<App store={createAppStore(fakeDeps())} />);
+  fireEvent.click(screen.getByRole('button', { name: strings.docsButton }));
+  expect(screen.getByRole('dialog', { name: strings.docsTitle })).toBeTruthy();
 });
 
 describe('Home: PDF tools', () => {

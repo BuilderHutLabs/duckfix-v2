@@ -32,7 +32,7 @@ function dropDevOnlyPages(): Plugin {
   };
 }
 
-const THEME_COLOR = '#f2f2f7';
+const THEME_COLOR = '#f6f5f1';
 
 export default defineConfig({
   base: BASE,
@@ -93,7 +93,7 @@ export default defineConfig({
       },
       injectManifest: {
         // pdf.js worker is a .mjs; tesseract core loaders are *.wasm.js; traineddata must be cached for offline OSD
-        globPatterns: ['**/*.{js,mjs,css,html,png,svg,wasm,traineddata}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2,wasm,traineddata}'],
         // deu/spa (searchable text in German/Spanish) are cached on first use, not at install (see src/sw.ts)
         globIgnores: ['calibrate.html', 'tessdata/deu.traineddata', 'tessdata/spa.traineddata'],
         maximumFileSizeToCacheInBytes: 40 * 1024 * 1024,
