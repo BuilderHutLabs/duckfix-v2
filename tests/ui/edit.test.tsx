@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { App } from '../../src/ui/App';
-import { BUBBLE_GAP, bubblePlace } from '../../src/ui/edit/MarkLayer';
+import { BUBBLE_GAP, bubblePlace, erases } from '../../src/ui/edit/MarkLayer';
 import { createAppStore } from '../../src/ui/store';
 import { strings } from '../../src/ui/strings';
 import { addMark, setCrop } from '../../src/model/document';
@@ -853,6 +853,28 @@ describe('Edytuj: tekst, ✓/✗, data', () => {
     ]);
     expect(marks(store)[0]).toMatchObject({ kind: 'rect', filled: true });
     expect(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.includes('edit-style'))!)!).filled).toBe(true);
+  });
+
+  it('zoomed in, the gumka reaches as far on the screen as at 100% (so it rubs out more precisely)', () => {
+    const line = { id: 'l', kind: 'line', color: 'black', x: 0.1, y: 0.5, w: 0.6, h: 0 } as const;
+    // 0.02 of the page width beside the line: within reach at 100%, not at 400%
+    expect(erases(line, 0.4, 0.5 + 0.02 / 1.41, 1.41, 1)).toBe(true);
+    expect(erases(line, 0.4, 0.5 + 0.02 / 1.41, 1.41, 4)).toBe(false);
+    expect(erases(line, 0.4, 0.5 + 0.004 / 1.41, 1.41, 4)).toBe(true);
+  });
+
+  it('while an item is dragged its frame and dots step aside; they come back after', async () => {
+    const doc = addMark(docWithFlags(1), 'p1', { id: 'r', kind: 'rect', color: 'red', x: 0.2, y: 0.4, w: 0.3, h: 0.2 });
+    openPreview(doc);
+    fireEvent.click(screen.getByRole('button', { name: strings.edit }));
+    const item = () => document.querySelector('[data-mark="r"]') as HTMLElement;
+    tap(item(), 150, 320);
+    fireEvent.pointerDown(item(), { clientX: 150, clientY: 320, pointerId: 1 });
+    fireEvent.pointerMove(item(), { clientX: 200, clientY: 360, pointerId: 1 });
+    await act(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    expect(layer().classList.contains('moving')).toBe(true);
+    fireEvent.pointerUp(item(), { clientX: 200, clientY: 360, pointerId: 1 });
+    expect(layer().classList.contains('moving')).toBe(false);
   });
 
   it('a pen stroke can be selected and moved; all its points move', () => {

@@ -1,4 +1,4 @@
-import { loupeAt, loupeOff } from '../loupe';
+import { loupeAt, loupeLater, loupeOff } from '../loupe';
 import { createPortal } from 'react-dom';
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { fitBubble } from './bubbleFit';
@@ -115,8 +115,9 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** Whether the gumka at (x, y) (page fractions; aspect = page height / width) touches a drawing. */
-export function erases(m: Mark, x: number, y: number, aspect: number): boolean {
-  const r = ERASE;
+export function erases(m: Mark, x: number, y: number, aspect: number, zoom = 1): boolean {
+  // the same reach on the screen at any zoom: zoomed in, the gumka rubs out more precisely
+  const r = ERASE / zoom;
   if (m.kind === 'pen' || m.kind === 'highlight') {
     const pts = m.points;
     if (pts.length === 2) return Math.hypot(pts[0] - x, (pts[1] - y) * aspect) < r;
@@ -341,8 +342,15 @@ export function MarkLayer({
     const b = layer.getBoundingClientRect();
     return { x: (e.clientX - b.left) / (b.width || rect.width), y: (e.clientY - b.top) / (b.height || rect.height) };
   };
+  /** How far the finger went, in px on the screen (zoomed in, the page is bigger there). */
   const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-    Math.hypot((b.x - a.x) * rect.width, (b.y - a.y) * rect.height);
+    Math.hypot((b.x - a.x) * rect.width, (b.y - a.y) * rect.height) * zoom;
+  /** A tap's ready-made box (Zasłoń, Popraw napis): the same size on the screen at any zoom. */
+  const tapBox = (a: { x: number; y: number }) => {
+    const w = TAP_BOX.w / zoom;
+    const h = TAP_BOX.h / zoom;
+    return { x: clamp01(a.x - w / 2), y: clamp01(a.y - h / 2), w, h };
+  };
 
   const follow = (
     el: HTMLElement,
@@ -407,8 +415,8 @@ export function MarkLayer({
       const finger = e.pointerType === 'touch';
       let at = a;
       let far = false;
-      const start = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType };
-      const hold = finger ? window.setTimeout(() => loupeAt(start), LOUPE_HOLD_MS) : 0;
+      // held still a moment: the magnifier (a move or a second finger calls it off)
+      loupeLater(e, LOUPE_HOLD_MS);
       follow(
         layer,
         e.pointerId,
@@ -418,7 +426,6 @@ export function MarkLayer({
           if (finger) loupeAt(ev);
         },
         () => {
-          window.clearTimeout(hold);
           loupeOff();
           if (finger) onPlace(tool, { x: clamp01(at.x), y: clamp01(at.y) });
           else if (!far) onPlace(tool, a);
@@ -500,7 +507,7 @@ export function MarkLayer({
       const rub = (p: { x: number; y: number }) => {
         let more = false;
         for (const m of page.marks ?? []) {
-          if (!m.locked && !hit.has(m.id) && erases(m, p.x, p.y, aspect)) {
+          if (!m.locked && !hit.has(m.id) && erases(m, p.x, p.y, aspect, zoom)) {
             hit.add(m.id);
             more = true;
           }
@@ -599,13 +606,18 @@ export function MarkLayer({
         if (tool === 'fixText') {
           const m = shape() as BoxMark;
           // a tap: a line-high box from the finger
-          const box = small ? { x: clamp01(a.x - TAP_BOX.w / 2), y: clamp01(a.y - TAP_BOX.h / 2), w: TAP_BOX.w, h: TAP_BOX.h } : m;
-          onFixText?.({ x: Math.min(box.x, 1 - box.w), y: Math.min(box.y, 1 - box.h), w: Math.max(box.w, MIN), h: Math.max(box.h, MIN) });
+          const box = small ? tapBox(a) : m;
+          onFixText?.({
+            x: Math.min(box.x, 1 - box.w),
+            y: Math.min(box.y, 1 - box.h),
+            w: Math.max(box.w, MIN / zoom),
+            h: Math.max(box.h, MIN / zoom),
+          });
           return;
         }
         if (tool === 'cover' && small) {
           // a tap: a ready-made box around the finger
-          const box = { x: clamp01(a.x - TAP_BOX.w / 2), y: clamp01(a.y - TAP_BOX.h / 2), w: TAP_BOX.w, h: TAP_BOX.h };
+          const box = tapBox(a);
           addMark(page.id, {
             id,
             kind: 'cover',
@@ -619,7 +631,7 @@ export function MarkLayer({
           return; // a tap with an arrow or a shape draws nothing
         } else {
           const m = shape();
-          addMark(page.id, tool === 'cover' && hasBox(m) ? { ...m, w: Math.max(m.w, MIN), h: Math.max(m.h, MIN) } : m);
+          addMark(page.id, tool === 'cover' && hasBox(m) ? { ...m, w: Math.max(m.w, MIN / zoom), h: Math.max(m.h, MIN / zoom) } : m);
         }
       },
     );
@@ -665,7 +677,7 @@ export function MarkLayer({
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         if (handle === 'move') {
-          const s = snapMove({ ...own, x: own.x + dx, y: own.y + dy }, lines, SNAP_PX / rect.width, SNAP_PX / rect.height);
+          const s = snapMove({ ...own, x: own.x + dx, y: own.y + dy }, lines, SNAP_PX / zoom / rect.width, SNAP_PX / zoom / rect.height);
           dx += s.dx;
           dy += s.dy;
           // a small tick in the hand the moment it lines up (Android)
@@ -683,7 +695,7 @@ export function MarkLayer({
           const from = strokeBox(m.points);
           next = { ...m, points: scaleStroke(m.points, from, dragCrop(from, handle, dx, dy, 1, 1, 0.01)) };
         } else if (hasBox(m) && handle !== 'start' && handle !== 'end') {
-          let box = dragCrop(m, handle, dx, dy, 1, 1, MIN);
+          let box = dragCrop(m, handle, dx, dy, 1, 1, MIN / zoom);
           if (keepShape) {
             const w = Math.min(1 - box.x, m.w * (box.h / m.h));
             box = { ...box, w, x: handle === 'nw' || handle === 'sw' ? m.x + m.w - w : box.x };
@@ -704,6 +716,8 @@ export function MarkLayer({
     );
   };
 
+  /** An item is being dragged (moved, resized): its frame and dots step aside so its real place shows. */
+  const moving = !!live && (page.marks ?? []).some((m) => m.id === live.id);
   const marks = (page.marks ?? []).filter((m) => !erased.includes(m.id));
   const withLive = live
     ? marks.some((m) => m.id === live.id)
@@ -717,7 +731,7 @@ export function MarkLayer({
 
   return (
     <div
-      className={drawing ? 'mark-layer drawing' : editing ? 'mark-layer editing' : 'mark-layer'}
+      className={`${drawing ? 'mark-layer drawing' : editing ? 'mark-layer editing' : 'mark-layer'}${moving ? ' moving' : ''}`}
       style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
       onPointerDown={onLayerDown}
     >

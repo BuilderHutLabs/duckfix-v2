@@ -36,6 +36,7 @@ import { findLine, textOnLine, type Gray, type WriteLine } from '../edit/lines';
 import { findCheckbox, tickInBox } from '../edit/boxes';
 import { calloutBox, calloutFont, nextNumber, numBox } from '../edit/shapes';
 import { EditLoupe } from './edit/EditLoupe';
+import { loupeOff } from './loupe';
 import { ZoomChip } from './edit/ZoomPanel';
 import { fitStamp } from '../edit/stampFit';
 import { StraightenRuler } from './edit/StraightenRuler';
@@ -321,6 +322,10 @@ export function PagePreview({ pageIds, render = renderNow, cache }: Props) {
 
   const [full, setFull] = useState<{ id: string; url: string } | null>(null);
 
+  // the magnifier goes with the gesture that brought it: never left over after another tool, page or
+  // leaving Edytuj
+  useEffect(() => loupeOff(), [tool, previewId, editing]);
+  useEffect(() => () => loupeOff(), []);
   // another page or a closed preview leaves "Edytuj" (nothing half-made is kept)
   useEffect(() => {
     setEditing(false);

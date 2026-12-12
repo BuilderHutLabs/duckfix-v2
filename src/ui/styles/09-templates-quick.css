@@ -1497,3 +1497,10 @@ button.ios-row:disabled {
   right: calc(-3px / var(--z, 1));
   bottom: calc(-3px / var(--z, 1));
 }
+/* while an item is dragged: no frame and no dots, so its real place on the page shows (the finger keeps the dot it holds) */
+.mark-layer.moving .mark-item.selected {
+  outline-color: transparent;
+}
+.mark-layer.moving .mark-handle {
+  opacity: 0;
+}
