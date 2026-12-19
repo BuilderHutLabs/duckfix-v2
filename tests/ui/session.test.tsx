@@ -77,7 +77,7 @@ describe('Moje dokumenty', () => {
     expect(screen.getAllByRole('button', { name: /^Strona \d+/ })).toHaveLength(3);
   });
 
-  it('nothing kept: no "Dokumenty" button and no "Wróć"', async () => {
+  it('nothing kept: "Dokumenty" has no number and there is no "Wróć"', async () => {
     const { library } = memoryLibrary();
     render(<App store={createAppStore(fakeDeps({ library }))} />);
     await act(async () => {});

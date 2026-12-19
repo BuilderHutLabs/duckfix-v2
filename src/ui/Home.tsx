@@ -300,15 +300,21 @@ export function Home() {
         <span className="glow glow-4" />
       </div>
       <div className="home-top">
-        {library.length > 0 && (
-          <button type="button" className="home-docs" aria-label={strings.docsShort(library.length)} onClick={openDocs}>
-            <IconDocs />
-            {strings.docsButton}
+        {/* always there, also with no documents yet: the list then says how to get the first one */}
+        <button
+          type="button"
+          className="home-docs"
+          aria-label={library.length ? strings.docsShort(library.length) : strings.docsButton}
+          onClick={openDocs}
+        >
+          <IconDocs />
+          {strings.docsButton}
+          {library.length > 0 && (
             <span className={docsBump ? 'home-docs-count bump' : 'home-docs-count'} aria-hidden="true">
               <Ticker text={String(library.length)} />
             </span>
-          </button>
-        )}
+          )}
+        </button>
         <Settings />
       </div>
       <div className="home-hero">

@@ -46,6 +46,17 @@ describe('Dokumenty', () => {
     expect(btn.textContent).toContain('3');
   });
 
+  it('with no documents the button is there too, with no number, and opens the empty list', async () => {
+    const { library } = memoryLibrary([]);
+    render(<App store={createAppStore(fakeDeps({ library }))} />);
+    const btn = await screen.findByRole('button', { name: strings.docsButton });
+    expect(btn.querySelector('.home-docs-count')).toBeNull();
+    fireEvent.click(btn);
+    const list = screen.getByRole('dialog', { name: strings.docsTitle });
+    expect(within(list).getByText(strings.emptyDocsTitle)).toBeTruthy();
+    expect(within(list).getByRole('button', { name: strings.emptyDocsGo })).toBeTruthy();
+  });
+
   it('the list: grouped Dziś / Wczoraj / Wcześniej, with size and pages', async () => {
     setup();
     const list = await openList();
